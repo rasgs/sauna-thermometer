@@ -4,13 +4,13 @@
 
 #include <Arduino.h>
 #include <NimBLEDevice.h>
+#include <Preferences.h>
 #include <Sensirion_Gadget_BLE.h>
 
 #include "config.h"
 #include "sensors.h"
 
 namespace {
-
 
 // Broadcast while the sensor doesn't answer, to show that the board itself is
 // alive. The format has no "no reading" value; this is the lowest it can carry.
@@ -50,10 +50,44 @@ void readAndBroadcast() {
     Serial.println();
 }
 
+// The on/off state lives in flash because pressing RESET clears all memory.
+bool loadRunning() {
+    Preferences store;
+    store.begin("power");
+    return store.getBool("running", false);
+}
+
+void saveRunning(bool running) {
+    Preferences store;
+    store.begin("power");
+    store.putBool("running", running);
+}
+
+// RESET works as an on/off button: each press flips the saved state. The chip
+// reports a press as a power-on, so connecting power flips it too. After a crash
+// or a voltage dip it carries on as it was.
+bool shouldRun() {
+    bool running = loadRunning();
+    if (esp_reset_reason() == ESP_RST_POWERON) {
+        running = !running;
+        saveRunning(running);
+    }
+    return running;
+}
+
+void blink(int times, uint32_t ms) {
+    while (times--) {
+        digitalWrite(LED_BUILTIN, HIGH);
+        delay(ms);
+        digitalWrite(LED_BUILTIN, LOW);
+        delay(ms);
+    }
+}
+
 void switchOff() {
     Serial.println("Switching off. Press RESET to start.");
     Serial.flush();
-    NimBLEDevice::deinit();
+    blink(3, 100);
     sensorsPowerOff();
     esp_deep_sleep_start();
 }
@@ -64,6 +98,8 @@ void setup() {
     Serial.begin(115200);
     setCpuFrequencyMhz(80);  // the lowest speed Bluetooth supports
     pinMode(LED_BUILTIN, OUTPUT);
+    if (!shouldRun()) switchOff();
+    blink(1, 1000);
     sensorsBegin();
 
     provider().enableAltDeviceName();
@@ -87,7 +123,11 @@ void loop() {
         digitalWrite(LED_BUILTIN, LOW);
     }
 
-    if (millis() >= AUTO_OFF_MS) switchOff();
+    if (millis() >= AUTO_OFF_MS) {
+        saveRunning(false);  // so the next press starts it
+        NimBLEDevice::deinit();
+        switchOff();
+    }
 
     provider().handleDownload();  // sends stored history when the app asks for it
     delay(3);

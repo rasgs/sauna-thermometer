@@ -23,9 +23,11 @@ charging. Beyond that a LiPo can swell, vent or catch fire.
    ([iPhone](https://apps.apple.com/dk/app/sensirion-myambience/id1529131572),
    [Android](https://play.google.com/store/apps/details?id=com.sensirion.myam)) and allow
    it to use Bluetooth.
-2. Press **RESET** on the board. A small LED blinks every 2 seconds while it runs.
+2. Press **RESET** to switch it on. The small LED lights for a second, then blinks every
+   2 seconds while it runs.
 3. Open the app. The board shows up by itself, with no pairing. Its device ID is printed
    over USB at startup.
+4. Press **RESET** again to switch it off. The LED flashes three times quickly.
 
 | In the app                | Meaning                                                   |
 |---------------------------|-----------------------------------------------------------|
@@ -33,7 +35,10 @@ charging. Beyond that a LiPo can swell, vent or catch fire.
 | **−45 °C and 0 %**        | The board works but the sensor doesn't: check its cable   |
 | No updates                | Out of range, battery empty, or switched off: press RESET |
 
-The board switches off 4 hours after it starts, to save the battery.
+If nobody switches it off, it does so by itself 4 hours after it started, to save the battery.
+
+Connecting power counts as a press, for example after the battery has run flat. If the LED
+isn't blinking afterwards, press RESET once more.
 
 The battery percentage means nothing when no battery is attached.
 
@@ -68,5 +73,8 @@ To open the lid, twist a flat screwdriver in the slot at the vented end.
 ```bash
 pio run -t upload -t monitor
 ```
+
+Flashing, and sometimes opening the monitor, resets the board, which also switches it on or
+off. If nothing is printed, press RESET.
 
 The switch-off time and device name are in `src/config.h`.
